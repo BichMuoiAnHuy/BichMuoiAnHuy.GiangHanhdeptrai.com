@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Word Search Game</title>
+
+<style>
+body {
+  font-family: Arial;
+  text-align: center;
+}
+
+#game { display: none; }
+
+canvas {
+  border: 1px solid black;
+}
+
+button {
+  padding: 10px;
+  margin: 5px;
+  border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="form">
+  <h2>Nhập thông tin</h2>
+  <input id="name" placeholder="Tên"><br><br>
+  <input id="email" placeholder="Email"><br><br>
+  <input id="fb" placeholder="Facebook"><br><br>
+  <button onclick="startGame()">Bắt đầu</button>
+</div>
+
+<div id="game">
+  <h3 id="timer"></h3>
+  <canvas id="canvas" width="600" height="600"></canvas><br>
+  <button onclick="undo()">Undo</button>
+  <button onclick="submitGame()">Nộp bài</button>
+  <div id="hints"></div>
+</div>
+
+<script>
+const words = [
+"nguoimau","baptaytrai","bacnganxuyen","giayquytim","bay",
+"tanhoa","haihai","ngot","ocean","xebuyt","okok",
+"duongcat","lapbat","truchau","daisu","angela",
+"haitam","dienvi","heartsignal"
+];
+
+const hints = [/* rút gọn hiển thị */
+"nghề nghiệp","nốt ruồi","màu","pH","bài hát",
+"trường","răng muỗi","ngọt/mặn","tên Anh","thói quen",
+"từ hay dùng","đường","cháo","quê","Rocking Zoo",
+"alpha","100 ngày","pheromone","fansite"
+];
+
+let selectedHint = -1;
+let selections = {};
+let startTime;
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const size = 12;
+const cell = 40;
+let grid = [];
+
+function randomLetter(){
+  return "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Math.floor(Math.random()*26)];
+}
+
+function initGrid(){
+  for(let i=0;i<size;i++){
+    grid[i]=[];
+    for(let j=0;j<size;j++){
+      grid[i][j]=randomLetter();
+    }
+  }
+}
+
+initGrid();
+
+// ===== DRAW =====
+function draw(){
+  ctx.clearRect(0,0,600,600);
+
+  for(let i=0;i<size;i++){
+    for(let j=0;j<size;j++){
+      let x=j*cell;
+      let y=i*cell;
+
+      if(isSelected(i,j)){
+        ctx.fillStyle="orange";
+        roundRect(ctx,x,y,cell,cell,10,true);
+      }
+
+      ctx.fillStyle="black";
+      ctx.fillText(grid[i][j],x+12,y+25);
+    }
+  }
+}
+
+function roundRect(ctx,x,y,w,h,r,fill){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+  if(fill) ctx.fill();
+}
+
+let start=null,end=null;
+
+canvas.onmousedown=e=>{
+  start=getCell(e);
+};
+
+canvas.onmousemove=e=>{
+  if(start) end=getCell(e);
+};
+
+canvas.onmouseup=e=>{
+  if(start && end && selectedHint>=0){
+    selections[selectedHint]=getWord();
+  }
+  start=null;end=null;
+};
+
+function getCell(e){
+  let rect=canvas.getBoundingClientRect();
+  let x=e.clientX-rect.left;
+  let y=e.clientY-rect.top;
+  return {
+    r:Math.floor(y/cell),
+    c:Math.floor(x/cell)
+  };
+}
+
+function isSelected(r,c){
+  if(!start||!end) return false;
+  if(start.r===end.r){
+    return r===start.r &&
+    c>=Math.min(start.c,end.c)&&
+    c<=Math.max(start.c,end.c);
+  }
+}
+
+function getWord(){
+  let w="";
+  let row=start.r;
+  for(let c=Math.min(start.c,end.c);c<=Math.max(start.c,end.c);c++){
+    w+=grid[row][c];
+  }
+  return w.toLowerCase();
+}
+
+// ===== HINT UI =====
+function loadHints(){
+  let div=document.getElementById("hints");
+  div.innerHTML="";
+  hints.forEach((h,i)=>{
+    let b=document.createElement("button");
+    b.innerText=h;
+    b.onclick=()=>selectedHint=i;
+    div.appendChild(b);
+  });
+}
+
+// ===== TIMER =====
+function updateTimer(){
+  let t=Date.now()-startTime;
+  let left=86400000-t;
+  if(left<=0){
+    submitGame();
+    return;
+  }
+  document.getElementById("timer").innerText=
+  "Time: "+Math.floor(left/1000)+"s";
+}
+
+// ===== CONTROL =====
+function startGame(){
+  document.getElementById("form").style.display="none";
+  document.getElementById("game").style.display="block";
+
+  startTime=Date.now();
+  loadHints();
+
+  setInterval(()=>{
+    draw();
+    updateTimer();
+  },30);
+}
+
+function undo(){
+  if(selectedHint>=0) delete selections[selectedHint];
+}
+
+function submitGame(){
+  let correct=0;
+  for(let i=0;i<words.length;i++){
+    if(selections[i]===words[i]) correct++;
+  }
+
+  let name=document.getElementById("name").value;
+  let email=document.getElementById("email").value;
+  let fb=document.getElementById("fb").value;
+
+  let formURL="https://docs.google.com/forms/d/e/YOUR_FORM_ID/viewform?"+
+  "entry.111="+name+
+  "&entry.222="+email+
+  "&entry.333="+fb+
+  "&entry.444="+correct;
+
+  window.open(formURL);
+
+  alert("Chúc mừng bạn đã hoàn thành!");
+}
+</script>
+
+</body>
+</html>
